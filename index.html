@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Brain Reactor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body{
+  margin:0;
+  font-family:system-ui,Segoe UI,Roboto;
+  background:radial-gradient(circle at top,#1c2541,#0b132b);
+  color:white;
+  text-align:center;
+}
+.hidden{display:none}
+
+.container{
+  min-height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  padding:20px;
+}
+
+h1{margin-bottom:8px}
+.sub{opacity:.7;font-size:14px}
+
+.card{
+  width:100%;
+  max-width:360px;
+  background:#1c2541;
+  border-radius:20px;
+  padding:20px;
+  box-shadow:0 20px 40px rgba(0,0,0,.4);
+}
+
+.stats{
+  display:flex;
+  justify-content:space-between;
+  font-size:13px;
+  opacity:.85;
+}
+
+.rule{
+  margin-top:10px;
+  font-size:14px;
+  letter-spacing:.5px;
+}
+
+.stimulus{
+  font-size:64px;
+  margin:20px 0;
+}
+
+.options{
+  display:grid;
+  grid-template-columns:repeat(2,1fr);
+  gap:12px;
+}
+
+.option{
+  padding:18px;
+  font-size:26px;
+  border-radius:14px;
+  border:none;
+  background:#2a355f;
+  color:white;
+}
+
+.option.correct{background:#4ade80}
+.option.wrong{background:#ef4444}
+
+button.primary{
+  margin-top:18px;
+  width:100%;
+  padding:14px;
+  font-size:16px;
+  border-radius:14px;
+  border:none;
+  background:#3a86ff;
+  color:white;
+}
+
+#sprinkles{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+}
+.confetti{
+  position:absolute;
+  width:6px;
+  height:12px;
+  animation:fall 3s linear forwards;
+}
+@keyframes fall{
+  to{transform:translateY(110vh) rotate(720deg);opacity:0}
+}
+</style>
+</head>
+
+<body>
+
+<div id="home" class="container">
+  <h1>🧠 Brain Reactor</h1>
+  <div class="sub">Train speed • focus • logic</div>
+  <p>Personal Best: <span id="pb">0</span></p>
+  <button class="primary" onclick="startSolo()">Start Solo</button>
+</div>
+
+<div id="game" class="container hidden">
+  <div class="card">
+    <div class="stats">
+      <div>Score: <span id="score">0</span></div>
+      <div>Time: <span id="time">3.0</span>s</div>
+    </div>
+    <div class="rule" id="rule"></div>
+    <div class="stimulus" id="stimulus"></div>
+    <div class="options">
+      <button class="option" data-dir="up">⬆️</button>
+      <button class="option" data-dir="down">⬇️</button>
+      <button class="option" data-dir="left">⬅️</button>
+      <button class="option" data-dir="right">➡️</button>
+    </div>
+  </div>
+</div>
+
+<div id="sprinkles"></div>
+
+<script>
+const arrows={up:"⬆️",down:"⬇️",left:"⬅️",right:"➡️"};
+const colors=["red","yellow","lime","cyan"];
+let score=0,round=0,answer,timer,time=3;
+
+const pbKey="brain_reactor_pb";
+document.getElementById("pb").textContent=localStorage.getItem(pbKey)||0;
+
+document.querySelectorAll(".option").forEach(b=>{
+  b.onclick=()=>handleAnswer(b.dataset.dir,b);
+});
+
+function startSolo(){
+  score=0;round=0;
+  document.getElementById("score").textContent=0;
+  document.getElementById("home").classList.add("hidden");
+  document.getElementById("game").classList.remove("hidden");
+  nextRound();
+}
+
+function nextRound(){
+  round++;
+  time=3;
+  document.getElementById("time").textContent="3.0";
+  document.querySelectorAll(".option").forEach(b=>{
+    b.classList.remove("correct","wrong");
+  });
+
+  const dirs=Object.keys(arrows);
+  const dir=dirs[Math.floor(Math.random()*4)];
+  const color=colors[Math.floor(Math.random()*4)];
+
+  const types=round<3?["direction","color"]:["direction","color","conflict"];
+  const type=types[Math.floor(Math.random()*types.length)];
+
+  let ruleText="";
+  if(type==="direction"){
+    ruleText="MATCH DIRECTION";
+    answer=dir;
+  }
+  else if(type==="color"){
+    ruleText="MATCH COLOR";
+    answer=dirs[Math.floor(Math.random()*4)];
+  }
+  else{
+    const byColor=Math.random()<0.5;
+    ruleText=byColor?"MATCH COLOR":"MATCH DIRECTION";
+    answer=byColor?dirs[Math.floor(Math.random()*4)]:dir;
+  }
+
+  document.getElementById("rule").textContent=ruleText;
+  const stim=document.getElementById("stimulus");
+  stim.textContent=arrows[dir];
+  stim.style.color=color;
+
+  clearInterval(timer);
+  timer=setInterval(()=>{
+    time-=0.1;
+    document.getElementById("time").textContent=Math.max(0,time).toFixed(1);
+    if(time<=0) endGame();
+  },100);
+}
+
+function handleAnswer(choice,btn){
+  clearInterval(timer);
+  if(choice===answer){
+    score+=round>=5?2:1;
+    document.getElementById("score").textContent=score;
+    btn.classList.add("correct");
+    setTimeout(nextRound,300);
+  }else{
+    btn.classList.add("wrong");
+    endGame();
+  }
+}
+
+function endGame(){
+  clearInterval(timer);
+  document.getElementById("game").classList.add("hidden");
+  document.getElementById("home").classList.remove("hidden");
+
+  const pb=Number(localStorage.getItem(pbKey)||0);
+  if(score>pb){
+    localStorage.setItem(pbKey,score);
+    document.getElementById("pb").textContent=score;
+    launchSprinkles();
+  }
+}
+
+function launchSprinkles(){
+  const box=document.getElementById("sprinkles");
+  box.innerHTML="";
+  for(let i=0;i<120;i++){
+    const c=document.createElement("div");
+    c.className="confetti";
+    c.style.left=Math.random()*100+"vw";
+    c.style.top="-10px";
+    c.style.background=`hsl(${Math.random()*360},80%,60%)`;
+    c.style.animationDelay=Math.random()*0.5+"s";
+    box.appendChild(c);
+  }
+}
+</script>
+
+</body>
+</html>
